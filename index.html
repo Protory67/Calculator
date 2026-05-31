@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scientific Calculator</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; height: 100vh; padding: 15px; }
+        
+        /* GLAVNI KONTREJNER */
+        .container { width: 100%; height: 100%; display: flex; flex-direction: column; background: #1e293b; border-radius: 16px; padding: 20px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3); border: 1px solid #334155; overflow: hidden; position: relative; }
+        h1 { font-size: 1.1rem; color: #a855f7; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; text-align: center; }
+        .subtitle { font-size: 0.75rem; color: #94a3b8; text-align: center; margin-bottom: 12px; }
+        
+        input { width: 100%; background: #0f172a; border: 2px solid #334155; border-radius: 8px; color: #f8fafc; padding: 12px; font-size: 1.4rem; text-align: right; outline: none; transition: border 0.2s; font-family: monospace; }
+        input:focus { border-color: #a855f7; }
+        
+        /* VRSTICA ZA ORODJA (Zgodovina & Konstante) */
+        .utility-bar { display: flex; gap: 8px; margin-top: 10px; }
+        .util-btn { flex: 1; background: #334155; border: 1px solid #475569; color: #cbd5e1; padding: 8px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; font-weight: 600; transition: background 0.2s; display: flex; justify-content: center; align-items: center; gap: 5px; }
+        .util-btn:hover { background: #475569; color: #fff; }
+
+        /* RAZŠIRJENI 5-STOLPCI GRID ZA TIPKOVNICO */
+        .keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+        
+        .key { background: #334155; color: #f8fafc; border: none; padding: 12px 2px; border-radius: 8px; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: all 0.1s; display: flex; justify-content: center; align-items: center; }
+        .key:hover { background: #475569; }
+        .key:active { transform: scale(0.97); }
+        
+        .key.shift-btn { background: #d97706; color: #ffffff; }
+        .key.shift-btn.active { background: #fbbf24; color: #0f172a; box-shadow: 0 0 12px #f59e0b; }
+        
+        .key.action { background: #ef4444; color: #ffffff; }
+        .key.action:hover { background: #dc2626; }
+        
+        .key.fn { background: #1e1b4b; color: #c084fc; border: 1px solid #4338ca; }
+        .key.fn:hover { background: #312e81; }
+        .key.fn.shiftable { border-color: #d97706; }
+        
+        .key.op { background: #0f172a; color: #a855f7; border: 1px solid #334155; }
+        .key.op:hover { background: #1e293b; }
+        
+        .key.equals { grid-column: span 3; background: #a855f7; color: #ffffff; font-size: 1.2rem; }
+        .key.equals:hover { background: #9333ea; }
+
+        /* IZHODNA ŠKATLA */
+        .output-box { flex-grow: 1; background: #0f172a; border-radius: 8px; border: 1px solid #334155; margin-top: 12px; padding: 12px; display: flex; flex-direction: column; overflow: hidden; min-height: 60px; }
+        .meta-info { font-size: 0.7rem; color: #10b981; font-weight: bold; margin-bottom: 4px; font-family: monospace; }
+        .result-text { flex-grow: 1; font-size: 1.3rem; color: #f8fafc; word-break: break-all; overflow-y: auto; font-family: monospace; line-height: 1.3; }
+
+        /* PREKRIVNE STRANSKE PLOŠČE (Modals) */
+        .overlay-panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #1e293b; z-index: 10; padding: 20px; display: none; flex-direction: column; animation: fadeIn 0.2s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        
+        .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+        .panel-title { font-size: 1.1rem; color: #a855f7; font-weight: bold; }
+        .close-panel-btn { background: #ef4444; border: none; color: white; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .close-panel-btn:hover { background: #dc2626; }
+
+        .panel-content { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+        
+        /* Stil za konstante */
+        .const-category { background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid #334155; }
+        .const-category-title { font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; font-weight: bold; }
+        .const-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+        .const-btn { background: #1e293b; border: 1px solid #334155; color: #f8fafc; padding: 8px; border-radius: 6px; cursor: pointer; text-align: left; font-size: 0.8rem; display: flex; flex-direction: column; transition: all 0.2s; }
+        .const-btn:hover { border-color: #a855f7; background: #2563eb; }
+        .const-btn .const-symbol { font-weight: bold; color: #c084fc; font-size: 0.9rem; }
+        .const-btn:hover .const-symbol { color: #fff; }
+        .const-btn .const-desc { font-size: 0.7rem; color: #94a3b8; }
+        .const-btn:hover .const-desc { color: #e2e8f0; }
+
+        /* Stil za zgodovino */
+        .history-item { background: #0f172a; border: 1px solid #334155; padding: 10px; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-family: monospace; font-size: 0.9rem; display: flex; flex-direction: column; gap: 2px; text-align: right; }
+        .history-item:hover { background: #1e293b; border-color: #a855f7; }
+        .history-expr { color: #94a3b8; font-size: 0.8rem; }
+        .history-res { color: #a855f7; font-weight: bold; font-size: 1.1rem; }
+        .no-history { text-align: center; color: #64748b; font-style: italic; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Scientific Calculator</h1>
+    <div class="subtitle">Multi-operational math engine with Constants & History</div>
+
+    <input type="text" id="expression" placeholder="0" autofocus>
+
+    <div class="utility-bar">
+        <button class="util-btn" id="openHistoryBtn">History</button>
+        <button class="util-btn" id="openConstBtn">Constants</button>
+    </div>
+
+    <div class="keypad" id="keypad">
+        <button class="key shift-btn" id="shiftBtn" data-val="shift">Shift</button>
+        <button class="key action" data-val="clear">C</button>
+        <button class="key action" data-val="backspace">⌫</button>
+        <button class="key op" data-val="(">(</button>
+        <button class="key op" data-val=")">)</button>
+
+        <button class="key fn shiftable" id="sinBtn" data-normal-txt="sin" data-normal-val="sin(" data-shift-txt="asin" data-shift-val="asin(" data-val="sin(">sin</button>
+        <button class="key fn shiftable" id="cosBtn" data-normal-txt="cos" data-normal-val="cos(" data-shift-txt="acos" data-shift-val="acos(" data-val="cos(">cos</button>
+        <button class="key fn shiftable" id="tanBtn" data-normal-txt="tan" data-normal-val="tan(" data-shift-txt="ctan" data-shift-val="ctan(" data-val="tan(">tan</button>
+        <button class="key op" data-val="^">^</button>
+        <button class="key op" data-val="/">/</button>
+
+        <button class="key" data-val="7">7</button>
+        <button class="key" data-val="8">8</button>
+        <button class="key" data-val="9">9</button>
+        <button class="key op" data-val="!">!</button>
+        <button class="key op" data-val="*">*</button>
+
+        <button class="key" data-val="4">4</button>
+        <button class="key" data-val="5">5</button>
+        <button class="key" data-val="6">6</button>
+        <button class="key fn shiftable" id="logBtn" data-normal-txt="log" data-normal-val="log(" data-shift-txt="atan" data-shift-val="atan(" data-val="log(">log</button>
+        <button class="key op" data-val="-">-</button>
+
+        <button class="key" data-val="1">1</button>
+        <button class="key" data-val="2">2</button>
+        <button class="key" data-val="3">3</button>
+        <button class="key fn" data-val="ln(">ln</button>
+        <button class="key op" data-val="+">+</button>
+
+        <button class="key" data-val="0">0</button>
+        <button class="key" data-val=".">.</button>
+        <button class="key equals" data-val="equals">=</button>
+    </div>
+
+    <div class="output-box">
+        <div id="meta" class="meta-info">Status: Ready</div>
+        <div id="result" class="result-text">0</div>
+    </div>
+
+    <div class="overlay-panel" id="constPanel">
+        <div class="panel-header">
+            <div class="panel-title">Scientific Constants</div>
+            <button class="close-panel-btn" id="closeConstBtn">Close</button>
+        </div>
+        <div class="panel-content">
+            <div class="const-category">
+                <div class="const-category-title">Math</div>
+                <div class="const-grid">
+                    <button class="const-btn" data-num="3.1415926535"><span class="const-symbol">π (Pi)</span><span class="const-desc">3.1415926535</span></button>
+                    <button class="const-btn" data-num="2.7182818284"><span class="const-symbol">e (Euler)</span><span class="const-desc">2.7182818284</span></button>
+                    <button class="const-btn" data-num="1.6180339887"><span class="const-symbol">φ (Zlati rez)</span><span class="const-desc">1.6180339887</span></button>
+                </div>
+            </div>
+            <div class="const-category">
+                <div class="const-category-title">Fizika</div>
+                <div class="const-grid">
+                    <button class="const-btn" data-num="299792458"><span class="const-symbol">c</span><span class="const-desc">Speed of light (m/s)</span></button>
+                    <button class="const-btn" data-num="6.62607015e-34"><span class="const-symbol">h</span><span class="const-desc">Plancks constant</span></button>
+                    <button class="const-btn" data-num="6.6743e-11"><span class="const-symbol">G</span><span class="const-desc">Gravity constant</span></button>
+                    <button class="const-btn" data-num="9.80665"><span class="const-symbol">g</span><span class="const-desc">Gravitational acceleration (m/s²)</span></button>
+                </div>
+            </div>
+            <div class="const-category">
+                <div class="const-category-title">Chemistry</div>
+                <div class="const-grid">
+                    <button class="const-btn" data-num="6.02214076e23"><span class="const-symbol">N_A</span><span class="const-desc">Avogadros number</span></button>
+                    <button class="const-btn" data-num="8.314462618"><span class="const-symbol">R</span><span class="const-desc">General gas constant</span></button>
+                    <button class="const-btn" data-num="96485.3321"><span class="const-symbol">F</span><span class="const-desc">Faradays constant</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay-panel" id="historyPanel">
+        <div class="panel-header">
+            <div class="panel-title">History of calculations</div>
+            <button class="close-panel-btn" id="closeHistoryBtn">Close</button>
+        </div>
+        <div class="panel-content" id="historyList">
+            <div class="no-history">No history yet</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const exprInput = document.getElementById('expression');
+    const keypad = document.getElementById('keypad');
+    const resultDiv = document.getElementById('result');
+    const metaDiv = document.getElementById('meta');
+    const shiftBtn = document.getElementById('shiftBtn');
+    const shiftableButtons = document.querySelectorAll('.shiftable');
+
+    // Elementi prekrivnih plošč
+    const constPanel = document.getElementById('constPanel');
+    const historyPanel = document.getElementById('historyPanel');
+    const historyList = document.getElementById('historyList');
+
+    let isShiftActive = false;
+    let calculationHistory = []; // Shramba za zgodovino
+
+    // Odpiranje/Zapiranje plošč
+    document.getElementById('openConstBtn').addEventListener('click', () => constPanel.style.display = 'flex');
+    document.getElementById('closeConstBtn').addEventListener('click', () => constPanel.style.display = 'none');
+    document.getElementById('openHistoryBtn').addEventListener('click', () => {
+        renderHistory();
+        historyPanel.style.display = 'flex';
+    });
+    document.getElementById('closeHistoryBtn').addEventListener('click', () => historyPanel.style.display = 'none');
+
+    // Klik na posamezno konstanto
+    constPanel.addEventListener('click', (e) => {
+        const btn = e.target.closest('.const-btn');
+        if (!btn) return;
+        exprInput.value += btn.dataset.num;
+        constPanel.style.display = 'none';
+        exprInput.focus();
+    });
+
+    // Funkcija za izris zgodovine
+    function renderHistory() {
+        if (calculationHistory.length === 0) {
+            historyList.innerHTML = '<div class="no-history">No history yet.</div>';
+            return;
+        }
+        historyList.innerHTML = '';
+        calculationHistory.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            div.innerHTML = `<div class="history-expr">${item.expr} =</div><div class="history-res">${item.res}</div>`;
+            div.addEventListener('click', () => {
+                exprInput.value = item.expr;
+                historyPanel.style.display = 'none';
+                exprInput.focus();
+            });
+            historyList.appendChild(div);
+        });
+    }
+
+    // Upravljanje glavne tipkovnice
+    keypad.addEventListener('click', (e) => {
+        const btn = e.target.closest('.key');
+        if (!btn) return;
+
+        const val = btn.dataset.val;
+
+        if (val === 'shift') {
+            isShiftActive = !isShiftActive;
+            shiftBtn.classList.toggle('active', isShiftActive);
+            
+            shiftableButtons.forEach(b => {
+                if (isShiftActive) {
+                    b.textContent = b.dataset.shiftTxt;
+                    b.dataset.val = b.dataset.shiftVal;
+                } else {
+                    b.textContent = b.dataset.normalTxt;
+                    b.dataset.val = b.dataset.normalVal;
+                }
+            });
+            exprInput.focus();
+            return;
+        }
+
+        if (val === 'clear') {
+            exprInput.value = '';
+            resultDiv.textContent = '0';
+            metaDiv.textContent = 'Status: Ready';
+            metaDiv.style.color = '#10b981';
+        } else if (val === 'backspace') {
+            exprInput.value = exprInput.value.slice(0, -1);
+        } else if (val === 'equals') {
+            processCalculation();
+        } else {
+            exprInput.value += val;
+
+            if (isShiftActive) {
+                isShiftActive = false;
+                shiftBtn.classList.remove('active');
+                shiftableButtons.forEach(b => {
+                    b.textContent = b.dataset.normalTxt;
+                    b.dataset.val = b.dataset.normalVal;
+                });
+            }
+        }
+        exprInput.focus();
+    });
+
+    function factorial(n) {
+        if (n < 0) return NaN;
+        if (n === 0 || n === 1) return 1;
+        let result = 1;
+        for (let i = 2; i <= Math.floor(n); i++) result *= i;
+        return result;
+    }
+
+    // TOKENIZER (POSODOBLJEN ZA SCIENTIFIC NOTATION PROTI ZRUŠITVI NA KONSTANTAH KO KOT JE 6.62e-34)
+    function tokenize(str) {
+        const tokens = [];
+        let i = 0;
+        while (i < str.length) {
+            let c = str[i];
+            if (/\s/.test(c)) { i++; continue; }
+
+            if (c === '-' && (tokens.length === 0 || (tokens[tokens.length - 1].type === 'OP' && tokens[tokens.length - 1].value !== ')') || tokens[tokens.length - 1].type === 'FUNC')) {
+                if (i + 1 < str.length && (/\d/.test(str[i+1]) || str[i+1] === '.')) {
+                    let num = '-'; i++;
+                    while (i < str.length && (/\d/.test(str[i]) || str[i] === '.' || str[i] === 'e' || str[i] === 'E' || (str[i] === '-' && (num.endsWith('e') || num.endsWith('E'))))) { 
+                        num += str[i]; i++; 
+                    }
+                    tokens.push({ type: 'NUM', value: parseFloat(num) });
+                    continue;
+                }
+            }
+
+            // Podpora za standardna števila in eksponente (npr. e-34, e23)
+            if (/\d/.test(c) || c === '.') {
+                let num = '';
+                while (i < str.length && (/\d/.test(str[i]) || str[i] === '.' || str[i] === 'e' || str[i] === 'E' || (str[i] === '-' && (num.endsWith('e') || num.endsWith('E'))))) {
+                    num += str[i]; i++;
+                }
+                tokens.push({ type: 'NUM', value: parseFloat(num) });
+                continue;
+            }
+
+            if (/[a-zA-Z]/.test(c)) {
+                let name = '';
+                while (i < str.length && /[a-zA-Z]/.test(str[i])) { name += str[i]; i++; }
+                tokens.push({ type: 'FUNC', value: name.toLowerCase() });
+                continue;
+            }
+
+            if (['+', '-', '*', '/', '^', '!', '(', ')'].includes(c)) {
+                tokens.push({ type: 'OP', value: c }); i++; continue;
+            }
+            throw new Error(`Unknown character: ${c}`);
+        }
+        return tokens;
+    }
+
+    function parseAndEvaluate(tokens) {
+        const outStack = [];
+        const opStack = [];
+        const precedence = { '+': 2, '-': 2, '*': 3, '/': 3, '^': 4 };
+        const associativity = { '^': 'R', '+': 'L', '-': 'L', '*': 'L', '/': 'L' };
+        const functions = ['sin', 'cos', 'tan', 'log', 'ln', 'ctan', 'asin', 'acos', 'atan'];
+
+        function popAndExecute() {
+            let op = opStack.pop();
+            if (outStack.length < 2) throw new Error(`Syntax error around '${op}'`);
+            let b = outStack.pop();
+            let a = outStack.pop();
+            if (op === '+') outStack.push(a + b);
+            else if (op === '-') outStack.push(a - b);
+            else if (op === '*') outStack.push(a * b);
+            else if (op === '/') {
+                if (b === 0) throw new Error("Division by zero");
+                outStack.push(a / b);
+            }
+            else if (op === '^') outStack.push(Math.pow(a, b));
+        }
+
+        for (let i = 0; i < tokens.length; i++) {
+            let token = tokens[i];
+            if (token.type === 'NUM') { outStack.push(token.value); } 
+            else if (token.type === 'FUNC') { opStack.push(token.value); } 
+            else if (token.value === '!') {
+                if (outStack.length < 1) throw new Error("Unexpected '!'");
+                outStack.push(factorial(outStack.pop()));
+            } else if (token.type === 'OP' && !['(', ')'].includes(token.value)) {
+                while (opStack.length > 0 && opStack[opStack.length - 1] !== '(') {
+                    let topOp = opStack[opStack.length - 1];
+                    if (functions.includes(topOp)) break;
+                    if ((associativity[token.value] === 'L' && precedence[token.value] <= precedence[topOp]) ||
+                        (associativity[token.value] === 'R' && precedence[token.value] < precedence[topOp])) {
+                        popAndExecute();
+                    } else { break; }
+                }
+                opStack.push(token.value);
+            } else if (token.value === '(') { opStack.push('('); } 
+              else if (token.value === ')') {
+                while (opStack.length > 0 && opStack[opStack.length - 1] !== '(') { popAndExecute(); }
+                if (opStack.length === 0) throw new Error("Mismatched parentheses");
+                opStack.pop();
+
+                if (opStack.length > 0 && functions.includes(opStack[opStack.length - 1])) {
+                    let func = opStack.pop();
+                    if (outStack.length < 1) throw new Error(`Missing argument for ${func}`);
+                    let arg = outStack.pop();
+                    if (func === 'sin') outStack.push(Math.sin(arg));
+                    else if (func === 'cos') outStack.push(Math.cos(arg));
+                    else if (func === 'tan') outStack.push(Math.tan(arg));
+                    else if (func === 'log') outStack.push(Math.log10(arg));
+                    else if (func === 'ln') outStack.push(Math.log(arg));
+                    else if (func === 'ctan') {
+                        let t = Math.tan(arg);
+                        if (Math.abs(t) < 1e-10) throw new Error("Cotangent undefined");
+                        outStack.push(1 / t);
+                    }
+                    else if (func === 'asin') outStack.push(Math.asin(arg));
+                    else if (func === 'acos') outStack.push(Math.acos(arg));
+                    else if (func === 'atan') outStack.push(Math.atan(arg));
+                }
+            }
+        }
+
+        while (opStack.length > 0) {
+            let op = opStack[opStack.length - 1];
+            if (op === '(' || op === ')') throw new Error("Mismatched parentheses");
+            popAndExecute();
+        }
+        if (outStack.length !== 1) throw new Error("Could not parse expression fully");
+        return outStack[0];
+    }
+
+    function processCalculation() {
+        let rawInput = exprInput.value.trim();
+        if (!rawInput) return;
+
+        try {
+            const tokens = tokenize(rawInput);
+            const finalResult = parseAndEvaluate(tokens);
+
+            metaDiv.textContent = "Status: Success";
+            metaDiv.style.color = '#10b981';
+            resultDiv.textContent = finalResult;
+            resultDiv.style.color = '#f8fafc';
+
+            // ZAPIS V ZGODOVINO (Doda na začetek seznama)
+            calculationHistory.unshift({ expr: rawInput, res: finalResult });
+            if (calculationHistory.length > 20) calculationHistory.pop(); // Omejitev na 20 zapisov
+
+        } catch (err) {
+            metaDiv.textContent = "Parser Error";
+            metaDiv.style.color = '#ef4444';
+            resultDiv.textContent = err.message;
+            resultDiv.style.color = '#f87171';
+        }
+    }
+
+    exprInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') processCalculation();
+    });
+</script>
+
+</body>
+</html>
